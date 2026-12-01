@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- CI: 公開文の検査 (`scripts/public_text.sh` / `.github/workflows/public-text.yml` / `scripts/test_public_text.py`) を ALICE-Audit の版にそろえ、検査器の pin を ALICE-Law a5824065 に上げた 枝の最初の push はその push が新しく公開する commit だけを読む
+
 ### Changed (破壊的変更: API)
 - 版を 1.5.0 から 2.0.0 にした `batch_verify::BatchItem` の `signature` / `public_key` と `BatchItem::new` は `alice_sign::Signature` / `alice_sign::PublicKey` を取る (これまで `ed25519_dalek` の型) 公開鍵は `PublicKey::from_bytes` で読み、位数の小さい点・正規でない符号化・曲線上に無い点は item になる前に拒まれる (これまで位数の小さい鍵は item になり、どの message も通した) item ごとの判定は `verify` のまま (strict ではない) で変わらない (`tests/golden_batch_verify.rs`)
 - rust-version を 1.87 から 1.88 にした (依存 `sha2` 0.11 の要求)
