@@ -2,7 +2,7 @@
 
 # ALICE-Signal
 
-ALICEエコシステム向けの純Rustデジタル信号処理ライブラリ。超越関数は `alice-det-math` を使うので、どの target でも出力の bit が同じ。署名の一括検証は `ed25519-dalek` を使う。
+ALICEエコシステム向けの純Rustデジタル信号処理ライブラリ。超越関数は `alice-det-math` を使うので、どの target でも出力の bit が同じ。署名は `batch_verify` が 1 件ずつ `alice-sign` で検証する。
 
 ## 機能
 

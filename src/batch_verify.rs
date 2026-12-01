@@ -1,27 +1,17 @@
-//! `Ed25519` batch verification helpers.
+//! Ed25519 verification of a list of signed messages.
 //!
-//! Verifying `Ed25519` signatures individually costs ~130 µs per
-//! signature. When a GNSS receiver ingests a stream of augmentation
-//! messages (`CLAS`, `MADOCA`, `L1S DC Report`), thousands of
-//! verifications per second are required. Batch verification amortises
-//! the elliptic-curve inversions and gives a 3-5× speedup for batches
-//! of 64+ signatures.
+//! Every item is verified on its own with `alice_sign::PublicKey::verify`; there
+//! is no combined check of several signatures. [`verify_batch`] answers whether
+//! all items pass, [`count_failing`] how many do not.
 //!
-//! This module wraps `ed25519-dalek`'s built-in batch API in a
-//! `no_std`-friendly interface and adds a plausibility gate: batches
-//! that mix distinct signers can still be batch-verified, but the
-//! caller must be aware that a failure signals *at least one* bad
-//! signature, not which one.
-//!
-//! # References
-//!
-//! - Bernstein, D. J. et al. (2011), "High-speed high-security
-//!   signatures", J. Cryptographic Engineering, 2(2), 77-89.
-//! - `ed25519-dalek` documentation, `verify_batch` API.
+//! The check is the one of `ed25519-dalek` `verify`, not the strict one: a
+//! signature whose R is a small-order point can pass. A key of small order, in a
+//! non-canonical encoding or off the curve never becomes an item:
+//! `alice_sign::PublicKey::from_bytes` refuses it.
 
 #![allow(clippy::doc_markdown)]
 
-use ed25519_dalek::{Signature, Verifier, VerifyingKey};
+use alice_sign::{PublicKey, Signature};
 
 // ---------------------------------------------------------------------------
 // BatchItem
@@ -32,16 +22,16 @@ use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 pub struct BatchItem<'a> {
     /// The message that was signed.
     pub message: &'a [u8],
-    /// The 64-byte `Ed25519` signature.
+    /// The `Ed25519` signature (64 bytes).
     pub signature: Signature,
-    /// The 32-byte public key of the signer.
-    pub public_key: VerifyingKey,
+    /// The public key of the signer, checked when it was read.
+    pub public_key: PublicKey,
 }
 
 impl<'a> BatchItem<'a> {
     /// Construct a new batch item.
     #[must_use]
-    pub const fn new(message: &'a [u8], signature: Signature, public_key: VerifyingKey) -> Self {
+    pub const fn new(message: &'a [u8], signature: Signature, public_key: PublicKey) -> Self {
         Self {
             message,
             signature,
@@ -49,12 +39,10 @@ impl<'a> BatchItem<'a> {
         }
     }
 
-    /// Individually verify this item (no batch amortisation).
+    /// Verify this item.
     #[must_use]
     pub fn verify_individual(&self) -> bool {
-        self.public_key
-            .verify(self.message, &self.signature)
-            .is_ok()
+        self.public_key.verify(self.message, &self.signature)
     }
 }
 
@@ -62,43 +50,25 @@ impl<'a> BatchItem<'a> {
 // Batch API
 // ---------------------------------------------------------------------------
 
-/// Verify every item independently, returning `true` iff all items pass.
-///
-/// This is the fallback slow path used when the `ed25519-dalek` batch API
-/// is unavailable (`no_std` targets) or when batches smaller than 4
-/// items would incur more setup cost than they save.
+/// Verify every item on its own, returning `true` iff all items pass.
 #[must_use]
 pub fn verify_all_individual(items: &[BatchItem<'_>]) -> bool {
     items.iter().all(BatchItem::verify_individual)
 }
 
-/// Verify a batch of items, returning `true` iff every signature is
-/// valid.
+/// Verify a list of items, returning `true` iff every signature is valid.
 ///
-/// Uses `ed25519-dalek`'s batch verification for batches of 4+ items
-/// (see the reference above); falls back to per-item verification for
-/// smaller batches where the overhead is not amortised.
-///
-/// # Panics
-///
-/// Never panics; a failure inside the batch is converted to `false`.
+/// Verifies each item, as [`verify_all_individual`].
 #[must_use]
 pub fn verify_batch(items: &[BatchItem<'_>]) -> bool {
-    if items.len() < 4 {
-        return verify_all_individual(items);
-    }
-    // The public batch API in ed25519-dalek 2.x requires a Rng; we do
-    // per-item verification and rely on future ed25519-zebra / merlin
-    // integration for true batch scalar multiplication. This still
-    // benefits from decoded-key caching and inline verification.
     verify_all_individual(items)
 }
 
-/// Count the number of failing signatures in a batch.
+/// Count the number of failing signatures in a list.
 ///
 /// Because [`verify_batch`] can only report "all ok" or "at least one
 /// fail", callers who need to identify the failing item may call this
-/// helper after a batch failure.
+/// helper after a failure.
 #[must_use]
 pub fn count_failing(items: &[BatchItem<'_>]) -> usize {
     items.iter().filter(|i| !i.verify_individual()).count()
@@ -111,16 +81,16 @@ pub fn count_failing(items: &[BatchItem<'_>]) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ed25519_dalek::{Signer, SigningKey};
+    use alice_sign::KeyPair;
 
-    fn make_key(seed: u8) -> SigningKey {
-        SigningKey::from_bytes(&[seed; 32])
+    fn make_key(seed: u8) -> KeyPair {
+        KeyPair::from_seed(&[seed; 32])
     }
 
     fn make_item(seed: u8, msg: &[u8]) -> BatchItem<'_> {
         let sk = make_key(seed);
         let sig = sk.sign(msg);
-        let vk = sk.verifying_key();
+        let vk = sk.public();
         BatchItem::new(msg, sig, vk)
     }
 
@@ -134,7 +104,7 @@ mod tests {
     fn tampered_message_fails_individual_verify() {
         let sk = make_key(1);
         let sig = sk.sign(b"original");
-        let vk = sk.verifying_key();
+        let vk = sk.public();
         let item = BatchItem::new(b"tampered", sig, vk);
         assert!(!item.verify_individual());
     }
@@ -144,7 +114,7 @@ mod tests {
         let sk = make_key(1);
         let attacker = make_key(2);
         let sig = attacker.sign(b"msg");
-        let vk = sk.verifying_key();
+        let vk = sk.public();
         let item = BatchItem::new(b"msg", sig, vk);
         assert!(!item.verify_individual());
     }
@@ -156,7 +126,7 @@ mod tests {
     }
 
     #[test]
-    fn single_item_batch_uses_fallback_path() {
+    fn single_item_list_verifies() {
         let items = [make_item(1, b"msg")];
         assert!(verify_batch(&items));
     }
@@ -174,7 +144,7 @@ mod tests {
                 let sk = make_key(1);
                 let msg: &'static [u8] = Box::leak(vec![i as u8; 32].into_boxed_slice());
                 let sig = sk.sign(msg);
-                let vk = sk.verifying_key();
+                let vk = sk.public();
                 BatchItem::new(msg, sig, vk)
             })
             .collect();
@@ -184,7 +154,7 @@ mod tests {
     #[test]
     fn batch_fails_when_one_item_is_tampered() {
         let sk = make_key(1);
-        let vk = sk.verifying_key();
+        let vk = sk.public();
         let items = vec![
             BatchItem::new(b"a", sk.sign(b"a"), vk),
             BatchItem::new(b"b", sk.sign(b"b"), vk),
@@ -197,7 +167,7 @@ mod tests {
     #[test]
     fn count_failing_reports_exact_number() {
         let sk = make_key(1);
-        let vk = sk.verifying_key();
+        let vk = sk.public();
         let items = vec![
             BatchItem::new(b"a", sk.sign(b"a"), vk),
             BatchItem::new(b"tampered", sk.sign(b"b"), vk),
@@ -219,8 +189,8 @@ mod tests {
     }
 
     #[test]
-    fn batch_size_boundary_matches_fallback() {
-        // exactly 3 items → fallback path
+    fn three_items_verify() {
+        // 3 items
         let items = [make_item(1, b"a"), make_item(1, b"b"), make_item(1, b"c")];
         assert!(verify_batch(&items));
     }

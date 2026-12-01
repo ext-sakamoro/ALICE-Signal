@@ -6,8 +6,8 @@
 //! accepted, so a change of the signature library shows here when it changes
 //! a verdict.
 
+use alice_sign::{KeyError, PublicKey, Signature};
 use alice_signal::batch_verify::{count_failing, verify_all_individual, verify_batch, BatchItem};
-use ed25519_dalek::{Signature, VerifyingKey};
 
 fn bytes<const N: usize>(hex: &str) -> [u8; N] {
     assert_eq!(hex.len(), 2 * N, "golden of another length");
@@ -22,8 +22,8 @@ fn bytes<const N: usize>(hex: &str) -> [u8; N] {
 fn item<'a>(public_key: &str, message: &'a [u8], signature: &[u8; 64]) -> BatchItem<'a> {
     BatchItem::new(
         message,
-        Signature::from_bytes(signature),
-        VerifyingKey::from_bytes(&bytes(public_key)).expect("a key on the curve"),
+        Signature(*signature),
+        PublicKey::from_bytes(&bytes(public_key)).expect("a usable key"),
     )
 }
 
@@ -163,14 +163,8 @@ fn a_small_order_r_is_accepted() {
 }
 
 #[test]
-fn a_small_order_key_accepts_every_message() {
-    // the identity point as the key with R = B, S = 1: S*B = R + k*A for every message
-    let key = "0100000000000000000000000000000000000000000000000000000000000000";
-    let mut signature = [0u8; 64];
-    signature[0] = 0x58;
-    signature[1..32].fill(0x66);
-    signature[32] = 1;
-    for message in [&b""[..], b"one", b"another"] {
-        assert!(item(key, message, &signature).verify_individual());
-    }
+fn a_small_order_key_never_becomes_an_item() {
+    // the identity point: one signature verifies for every message under it
+    let key = bytes("0100000000000000000000000000000000000000000000000000000000000000");
+    assert_eq!(PublicKey::from_bytes(&key), Err(KeyError::SmallOrder));
 }

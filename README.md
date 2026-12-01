@@ -3,8 +3,8 @@
 # ALICE-Signal
 
 Pure Rust digital signal processing library for the ALICE ecosystem. Transcendental functions come from
-`alice-det-math`, so every output has the same bits on every target; `ed25519-dalek` backs batch
-signature verification.
+`alice-det-math`, so every output has the same bits on every target; `batch_verify` verifies each signed
+message with `alice-sign`.
 
 ## Features
 

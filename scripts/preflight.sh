@@ -721,7 +721,7 @@ has_toolchain() { grep -q "^$1" <<<"$(rustup toolchain list)"; }
 need actionlint "brew install actionlint"
 need cargo-audit "cargo install cargo-audit --locked"
 need cargo-deny "cargo install cargo-deny --locked"
-has_toolchain 1.87 || { echo "missing toolchain 1.87 (rustup toolchain install 1.87)" >&2; exit 1; }
+has_toolchain 1.88 || { echo "missing toolchain 1.88 (rustup toolchain install 1.88)" >&2; exit 1; }
 command -v python >/dev/null 2>&1 || python() { python3 "$@"; }
 
 step "ci.yml / fmt: run"
@@ -750,7 +750,7 @@ step "ci.yml / clippy: Upstream previous identifiers (test, then whole-list uses
 step "ci.yml / msrv: run"
 (
   gh_step ci.yml.msrv
-( export CARGO_TERM_COLOR="always" CARGO_INCREMENTAL="0" RUST_BACKTRACE="short"; cargo +1.87 check --lib )
+( export CARGO_TERM_COLOR="always" CARGO_INCREMENTAL="0" RUST_BACKTRACE="short"; cargo +1.88 check --lib )
 )
 
 step "ci.yml / doc: run"
@@ -861,7 +861,7 @@ step "security-audit.yml / package-integrity: Package integrity (tests)"
 step "security-audit.yml / package-integrity: Package integrity (package, unpack, build on its own)"
 (
   gh_step security-audit.yml.package-integrity
-( export CARGO_TERM_COLOR="always" CARGO_NET_RETRY="5" CARGO_HTTP_MULTIPLEXING="false"; python3 scripts/package_integrity.py --expect-in-lock alice-det-math )
+( export CARGO_TERM_COLOR="always" CARGO_NET_RETRY="5" CARGO_HTTP_MULTIPLEXING="false"; python3 scripts/package_integrity.py --expect-in-lock alice-det-math --expect-in-lock alice-sign )
 )
 
 step "fuzz.yml / fuzz: Build fuzz target [target=fuzz_dsp]"

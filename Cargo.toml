@@ -1,16 +1,16 @@
 [package]
 name = "alice-signal"
 publish = false
-version = "1.5.0"
+version = "2.0.0"
 edition = "2021"
-rust-version = "1.87"  # `is_multiple_of` (1.87)、CI msrv job で実 compile
+rust-version = "1.88"  # 依存 sha2 0.11 (1.88)、CI msrv job で実 compile
 authors = ["Moroya Sakamoto <sakamoro@alicelaw.net>"]
 license = "LicenseRef-Proprietary"
 repository = "https://github.com/ext-sakamoro/ALICE-Signal"
 readme = "README.md"
 keywords = ["dsp", "fft", "filter", "wavelet", "gnss"]
 categories = ["science", "algorithms", "mathematics"]
-description = "Pure Rust digital signal processing: FFT, FIR/IIR filters, wavelet transforms, window functions, convolution, correlation, PSD, decimation/interpolation; GNSS EKF, spoofing detector, Ed25519 batch verification"
+description = "Pure Rust digital signal processing: FFT, FIR/IIR filters, wavelet transforms, window functions, convolution, correlation, PSD, decimation/interpolation; GNSS EKF, spoofing detector, Ed25519 verification of signed messages"
 
 [lib]
 crate-type = ["rlib"]
@@ -19,4 +19,5 @@ crate-type = ["rlib"]
 # sin / cos / log10 / atan without the platform libm, so every output has the same bits on every
 # target
 alice-det-math = { git = "https://github.com/ext-sakamoro/ALICE-DetMath", branch = "main", version = "0.6" }
-ed25519-dalek = "2"
+# Ed25519 (`batch_verify`)
+alice-sign = { version = "0.3", git = "https://github.com/ext-sakamoro/ALICE-Sign", branch = "main" }

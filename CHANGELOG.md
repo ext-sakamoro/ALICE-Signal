@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed (破壊的変更: API)
+- 版を 1.5.0 から 2.0.0 にした `batch_verify::BatchItem` の `signature` / `public_key` と `BatchItem::new` は `alice_sign::Signature` / `alice_sign::PublicKey` を取る (これまで `ed25519_dalek` の型) 公開鍵は `PublicKey::from_bytes` で読み、位数の小さい点・正規でない符号化・曲線上に無い点は item になる前に拒まれる (これまで位数の小さい鍵は item になり、どの message も通した) item ごとの判定は `verify` のまま (strict ではない) で変わらない (`tests/golden_batch_verify.rs`)
+- rust-version を 1.87 から 1.88 にした (依存 `sha2` 0.11 の要求)
+- `batch_verify` の説明を実装に合わせた: 検証は item を 1 つずつ行う まとめて検証する経路と 3〜5 倍の高速化の記述は実装に無かったので消した
+
+### Security
+- `ed25519-dalek` 2 の直接の依存を外し、`alice-sign` 0.3 (`curve25519-dalek` 5.1.0) にした (RUSTSEC-2026-0620)
+
 ### Changed (破壊的変更: 出力の bit が変わる)
 - CI (共有の写し): `scripts/id_move_check.py` と試験を ALICE-Law の表が移行先とする ALICE-Analytics の bytes にした
 

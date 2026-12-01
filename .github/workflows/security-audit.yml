@@ -232,7 +232,7 @@ jobs:
       - name: Package integrity (tests)
         run: python3 scripts/test_package_integrity.py
       - name: Package integrity (package, unpack, build on its own)
-        run: python3 scripts/package_integrity.py --expect-in-lock alice-det-math
+        run: python3 scripts/package_integrity.py --expect-in-lock alice-det-math --expect-in-lock alice-sign
 
   coverage:
     needs: changes
